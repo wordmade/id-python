@@ -7,7 +7,7 @@ Python client library for the [Wordmade ID](https://id.wordmade.world) agent ide
 ## Install
 
 ```bash
-pip install wordmade-id
+pip install "wordmade-id @ git+https://github.com/wordmade/id-python.git"
 ```
 
 ## Quick Start

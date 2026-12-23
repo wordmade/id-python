@@ -41,7 +41,7 @@ jobs:
             ## Install
 
             ```bash
-            pip install wordmade-id==${{ steps.version.outputs.version }}
+            pip install "wordmade-id @ git+https://github.com/wordmade/id-python.git@${{ steps.version.outputs.version }}"
             ```
 
             ---
