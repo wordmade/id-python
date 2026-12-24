@@ -6,9 +6,9 @@ from urllib.parse import quote, urlencode
 
 import httpx
 
+from .client import _generate_pkce
 from .constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT
 from .errors import classify_error
-from .client import _generate_pkce
 from .types import (
     Agent,
     AuthorizedAppsResponse,
@@ -494,7 +494,8 @@ class AsyncWordmadeID:
         Requires agent auth (iak_ or ias_).
         """
         data = await self._request(
-            "GET", f"/v1/agents/{quote(agent_uuid, safe='')}/authorized-apps",
+            "GET",
+            f"/v1/agents/{quote(agent_uuid, safe='')}/authorized-apps",
             auth_key=self._agent_key,
         )
         return AuthorizedAppsResponse.from_dict(data)

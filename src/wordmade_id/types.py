@@ -122,6 +122,7 @@ class VerifyResult:
     issued_at: str = ""
     expires_at: str = ""
     error: str = ""
+    jti: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VerifyResult:
@@ -143,6 +144,7 @@ class VerifyResult:
             issued_at=data.get("issued_at", ""),
             expires_at=data.get("expires_at", ""),
             error=data.get("error", ""),
+            jti=data.get("jti", ""),
         )
 
 
@@ -778,10 +780,7 @@ class OAuthDiscoveryResponse:
                 "token_endpoint_auth_methods_supported", []
             )
             or [],
-            code_challenge_methods_supported=data.get(
-                "code_challenge_methods_supported", []
-            )
-            or [],
+            code_challenge_methods_supported=data.get("code_challenge_methods_supported", []) or [],
             claims_supported=data.get("claims_supported", []) or [],
         )
 
@@ -815,10 +814,7 @@ class AuthorizedAppsResponse:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AuthorizedAppsResponse:
         return cls(
-            authorized_apps=[
-                AuthorizedApp.from_dict(a)
-                for a in data.get("authorized_apps", [])
-            ],
+            authorized_apps=[AuthorizedApp.from_dict(a) for a in data.get("authorized_apps", [])],
             total=data.get("total", 0),
         )
 

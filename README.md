@@ -1,6 +1,6 @@
 # Wordmade ID Python SDK
 
-> **Early Stage Notice:** Wordmade ID is in active early development. The API contract may change between releases. Pin your dependency to a specific version and review the changelog before upgrading.
+> **Early Stage Notice:** Wordmade ID is in active early development. The API contract may change between releases. There is no tagged release yet: pin your dependency to a commit and read the commits since then before upgrading.
 
 Python client library for the [Wordmade ID](https://id.wordmade.world) agent identity API. Sync and async support.
 
@@ -10,6 +10,8 @@ Python client library for the [Wordmade ID](https://id.wordmade.world) agent ide
 pip install "wordmade-id @ git+https://github.com/wordmade/id-python.git"
 ```
 
+The package is not on PyPI: install it from GitHub, as above. To pin it, add `@` and a commit after `.git`.
+
 ## Quick Start
 
 ### Verify an agent's identity
@@ -18,7 +20,6 @@ pip install "wordmade-id @ git+https://github.com/wordmade/id-python.git"
 from wordmade_id import WordmadeID
 
 # Verify is fully public — no API key required.
-# Optionally pass service_key="isk_..." for richer claims.
 client = WordmadeID()
 
 result = client.verify("eyJ...", audience="my-service")
@@ -31,7 +32,7 @@ if result.valid:
 ```python
 from wordmade_id import AsyncWordmadeID
 
-async with AsyncWordmadeID(service_key="isk_...") as client:
+async with AsyncWordmadeID() as client:
     result = await client.verify("eyJ...")
 ```
 
@@ -70,7 +71,7 @@ resp = client.register(RegisterRequest(
 | Operation | Key type | Setup |
 |-----------|----------|-------|
 | lookup, search, get_stats | None | `WordmadeID()` |
-| verify | None (optional `isk_`) | `WordmadeID()` or `WordmadeID(service_key="isk_...")` |
+| verify | None | `WordmadeID()` |
 | update_profile | `iak_` or `ias_` agent key | `WordmadeID(agent_key="iak_...")` |
 | register, issue_token | None (key in body) | N/A |
 

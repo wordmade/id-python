@@ -47,4 +47,4 @@ private `wordmade/id` repo's `internal/mcpserver/client.go`.
 ## CI/CD
 
 - **CI** (`ci.yml`): Lint, test, type-check, scrub scan (infra + identity leaks)
-- **Release** (`release.yml`): Triggered by `v*` tags, publishes to PyPI
+- **Release** (`release.yml`): Triggered by `v*` tags, creates a GitHub Release. Nothing is published to PyPI

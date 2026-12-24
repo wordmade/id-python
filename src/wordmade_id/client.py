@@ -501,7 +501,8 @@ class WordmadeID:
         Requires agent auth (iak_ or ias_).
         """
         data = self._request(
-            "GET", f"/v1/agents/{quote(agent_uuid, safe='')}/authorized-apps",
+            "GET",
+            f"/v1/agents/{quote(agent_uuid, safe='')}/authorized-apps",
             auth_key=self._agent_key,
         )
         return AuthorizedAppsResponse.from_dict(data)
