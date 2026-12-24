@@ -239,9 +239,7 @@ class TestAsyncOAuthBuildAuthorizeURL:
         qs = parse_qs(parsed.query)
         challenge_in_url = qs["code_challenge"][0]
         expected = (
-            base64.urlsafe_b64encode(
-                hashlib.sha256(result.code_verifier.encode()).digest()
-            )
+            base64.urlsafe_b64encode(hashlib.sha256(result.code_verifier.encode()).digest())
             .rstrip(b"=")
             .decode()
         )
@@ -336,9 +334,7 @@ class TestAsyncOAuthRevoke:
             return json_response({})
 
         async with make_async_client(handler) as client:
-            await client.oauth_revoke(
-                "wid_abc", "secret", "rt_revokeme", "refresh_token"
-            )
+            await client.oauth_revoke("wid_abc", "secret", "rt_revokeme", "refresh_token")
 
 
 class TestAsyncOAuthDiscovery:

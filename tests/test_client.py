@@ -619,9 +619,7 @@ class TestOAuthBuildAuthorizeURL:
         qs = parse_qs(parsed.query)
         challenge_in_url = qs["code_challenge"][0]
         expected = (
-            base64.urlsafe_b64encode(
-                hashlib.sha256(result.code_verifier.encode()).digest()
-            )
+            base64.urlsafe_b64encode(hashlib.sha256(result.code_verifier.encode()).digest())
             .rstrip(b"=")
             .decode()
         )
@@ -630,9 +628,7 @@ class TestOAuthBuildAuthorizeURL:
     def test_build_authorize_url_empty_state(self) -> None:
         client = make_sync_client(lambda r: json_response({}))
         with pytest.raises(ValueError, match="state"):
-            client.oauth_build_authorize_url(
-                "wid_abc", "https://app.example.com/callback"
-            )
+            client.oauth_build_authorize_url("wid_abc", "https://app.example.com/callback")
 
 
 class TestOAuthExchangeCode:
@@ -751,7 +747,7 @@ class TestErrorDescriptionFallback:
     def test_request_error_description(self) -> None:
         """Verify _request() extracts error_description when message is absent."""
 
-        def handler(request: "httpx.Request") -> "httpx.Response":
+        def handler(request: httpx.Request) -> httpx.Response:
             return json_response(
                 {"error": "invalid_token", "error_description": "The access token is expired"},
                 status_code=401,
