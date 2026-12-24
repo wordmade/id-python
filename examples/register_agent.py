@@ -20,12 +20,12 @@ print(f"Registered: {resp.handle} ({resp.uuid})")
 print(f"API Key: {resp.api_key}")
 print("Save this key — it cannot be retrieved again!")
 
-# Step 2: Issue a JWT identity token
+# Step 2: Issue a JWT identity token. A pass works once, so this needs a second, fresh one.
 token_resp = client.issue_token(
     TokenRequest(
         uuid=resp.uuid,
         api_key=resp.api_key,
-        cert_token="wmn_your_cert_pass",
+        cert_token="wmn_a_second_fresh_pass",
         audience="target-service",
     )
 )

@@ -2,7 +2,7 @@
 
 from wordmade_id import WordmadeID
 
-client = WordmadeID(service_key="isk_your_service_key")
+client = WordmadeID()
 
 # Verify a JWT identity token
 result = client.verify("eyJ...", audience="my-service")

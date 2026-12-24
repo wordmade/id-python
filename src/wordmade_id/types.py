@@ -122,6 +122,7 @@ class VerifyResult:
     issued_at: str = ""
     expires_at: str = ""
     error: str = ""
+    jti: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VerifyResult:
@@ -143,6 +144,7 @@ class VerifyResult:
             issued_at=data.get("issued_at", ""),
             expires_at=data.get("expires_at", ""),
             error=data.get("error", ""),
+            jti=data.get("jti", ""),
         )
 
 
