@@ -37,14 +37,12 @@ make type-check        # mypy --strict
 make install-dev       # pip install -e .
 ```
 
-## Source Sync
+## API Reference
 
-Types and API surface mirror the Go SDK (id-go), which derives from the
-private `wordmade/id` repo's `internal/mcpserver/client.go`.
-
-**Sync direction:** private `wordmade/id` -> `wordmade/id-go` -> `wordmade/id-python`
+The public API reference is the source for types and methods:
+<https://id.wordmade.world/docs>.
 
 ## CI/CD
 
-- **CI** (`ci.yml`): Lint, test, type-check, scrub scan (infra + identity leaks)
+- **CI** (`ci.yml`): Lint, test, type-check, required files, secrets, text and link checks
 - **Release** (`release.yml`): Triggered by `v*` tags, creates a GitHub Release. Nothing is published to PyPI

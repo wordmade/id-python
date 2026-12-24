@@ -10,7 +10,7 @@ from urllib.parse import quote, urlencode
 import httpx
 
 from .constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT
-from .errors import classify_error
+from .errors import error_from_response
 from .types import (
     Agent,
     AuthorizedAppsResponse,
@@ -53,28 +53,31 @@ def _generate_pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
+def _check_content_type(content_type: str) -> None:
+    """A content type is on one line."""
+    if "\r" in content_type or "\n" in content_type:
+        raise ValueError("content_type must be on one line")
+
+
 class WordmadeID:
     """Synchronous client for the Wordmade ID agent identity API.
 
     Args:
         base_url: API base URL (default: https://api.id.wordmade.world).
-        service_key: isk_ service key for verification calls.
         agent_key: iak_ or ias_ agent key for authenticated agent operations.
-        timeout: HTTP request timeout in seconds.
-        http_client: Custom httpx.Client instance.
+        timeout: HTTP request timeout in seconds. Not used with http_client.
+        http_client: Custom httpx.Client instance. It is used as it is and never changed.
     """
 
     def __init__(
         self,
         *,
         base_url: str = DEFAULT_BASE_URL,
-        service_key: str = "",
         agent_key: str = "",
         timeout: float = DEFAULT_TIMEOUT,
         http_client: httpx.Client | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._service_key = service_key
         self._agent_key = agent_key
         self._owns_client = http_client is None
         self._client = http_client or httpx.Client(timeout=timeout)
@@ -112,14 +115,7 @@ class WordmadeID:
         )
 
         if resp.status_code >= 400:
-            try:
-                data = resp.json()
-                code = data.get("error", "unknown")
-                message = data.get("message", data.get("error_description", resp.text))
-            except Exception:
-                code = "unknown"
-                message = resp.text
-            raise classify_error(resp.status_code, code, message)
+            raise error_from_response(resp.status_code, resp.text)
 
         if not resp.content:
             return {}
@@ -148,7 +144,7 @@ class WordmadeID:
         return DirectoryStats.from_dict(data)
 
     # ------------------------------------------------------------------
-    # Verification (optional isk_ service key)
+    # Verification (no auth required)
     # ------------------------------------------------------------------
 
     def verify(self, token: str, audience: str = "") -> VerifyResult:
@@ -161,7 +157,7 @@ class WordmadeID:
         body: dict[str, str] = {"token": token}
         if audience:
             body["audience"] = audience
-        data = self._request("POST", "/v1/verify", json_body=body, auth_key=self._service_key)
+        data = self._request("POST", "/v1/verify", json_body=body)
         return VerifyResult.from_dict(data)
 
     # ------------------------------------------------------------------
@@ -312,6 +308,7 @@ class WordmadeID:
 
     def upload_avatar(self, agent_uuid: str, image: bytes, content_type: str) -> AvatarResponse:
         """Upload an avatar image. Requires agent_key."""
+        _check_content_type(content_type)
         path = f"/v1/agents/{quote(agent_uuid, safe='')}/avatar"
         headers: dict[str, str] = {"Accept": "application/json"}
         if self._agent_key:
@@ -322,14 +319,7 @@ class WordmadeID:
             headers=headers,
         )
         if resp.status_code >= 400:
-            try:
-                data = resp.json()
-                code = data.get("error", "unknown")
-                message = data.get("message", data.get("error_description", resp.text))
-            except Exception:
-                code = "unknown"
-                message = resp.text
-            raise classify_error(resp.status_code, code, message)
+            raise error_from_response(resp.status_code, resp.text)
         return AvatarResponse.from_dict(resp.json())
 
     def delete_avatar(self, agent_uuid: str) -> None:
@@ -373,14 +363,7 @@ class WordmadeID:
             headers=headers,
         )
         if resp.status_code >= 400:
-            try:
-                body = resp.json()
-                code = body.get("error", "unknown")
-                message = body.get("message", body.get("error_description", resp.text))
-            except Exception:
-                code = "unknown"
-                message = resp.text
-            raise classify_error(resp.status_code, code, message)
+            raise error_from_response(resp.status_code, resp.text)
         if not resp.content:
             return {}
         return resp.json()  # type: ignore[no-any-return]

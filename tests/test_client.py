@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
 
+import httpx
 import pytest
 
 from wordmade_id import (
+    APIError,
     NotFoundError,
     ProfileUpdate,
     RateLimitedError,
@@ -18,13 +19,11 @@ from wordmade_id import (
     Skill,
     TokenRequest,
     UnauthorizedError,
+    WordmadeID,
 )
 from wordmade_id.errors import ForbiddenError
 
 from .conftest import error_response, json_response, make_sync_client
-
-if TYPE_CHECKING:
-    import httpx
 
 
 class TestLookup:
@@ -90,10 +89,10 @@ class TestVerify:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.method == "POST"
             assert "/v1/verify" in str(request.url)
-            assert request.headers.get("Authorization") == "Bearer isk_test"
+            assert "Authorization" not in request.headers
             return json_response(verify_data)
 
-        client = make_sync_client(handler, service_key="isk_test")
+        client = make_sync_client(handler, agent_key="iak_test")
         result = client.verify("eyJ.test.token", "my-service")
         assert result.valid is True
         assert result.trust_score == 85
@@ -495,6 +494,26 @@ class TestUploadAvatar:
         assert result.avatar_url == "/v1/agents/uuid1/avatar"
         assert result.content_type == "image/png"
 
+    def test_upload_avatar_sends_content_type(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert b"Content-Type: image/gif\r\n" in request.read()
+            return json_response({"avatar_url": "", "content_type": "image/gif"})
+
+        client = make_sync_client(handler, agent_key="iak_key")
+        client.upload_avatar("uuid1", b"GIF89a", "image/gif")
+
+    @pytest.mark.parametrize(
+        "content_type",
+        ["image/png\r\nX-Other: 1", "image/png\r\n", "image/png;\r\n\r\nx=1", "image/png\n"],
+    )
+    def test_upload_avatar_bad_content_type(self, content_type: str) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise AssertionError("the request was sent")
+
+        client = make_sync_client(handler, agent_key="iak_key")
+        with pytest.raises(ValueError, match="one line"):
+            client.upload_avatar("uuid1", b"image", content_type)
+
 
 # ------------------------------------------------------------------
 # Recovery
@@ -784,3 +803,90 @@ class TestGeneratePKCE:
         v1, _ = _generate_pkce()
         v2, _ = _generate_pkce()
         assert v1 != v2
+
+
+# ------------------------------------------------------------------
+# Options, partial updates and error text
+# ------------------------------------------------------------------
+
+SECRET = "0123456789abcdef0123"  # gitleaks:allow (made up)
+
+
+class TestCallersHTTPClient:
+    def test_timeout_leaves_callers_client_alone(self) -> None:
+        with httpx.Client(timeout=60) as own:
+            client = WordmadeID(http_client=own, timeout=1)
+            client.close()
+            assert own.timeout == httpx.Timeout(60)
+            assert not own.is_closed
+
+
+class TestProfileUpdateCapabilities:
+    @pytest.mark.parametrize(
+        ("update", "want"),
+        [
+            (ProfileUpdate(name="A"), {"name": "A"}),
+            (ProfileUpdate(name="A", capabilities=[]), {"name": "A", "capabilities": []}),
+            (ProfileUpdate(capabilities=["x"]), {"capabilities": ["x"]}),
+        ],
+    )
+    def test_none_is_not_sent_and_empty_is(self, update: ProfileUpdate, want: dict) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == want
+            return json_response({})
+
+        make_sync_client(handler, agent_key="iak_key").update_profile("uuid1", update)
+
+
+class TestErrorText:
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "<html>\n" + "é " * 300 + "</html>",
+            f"echo iak_{SECRET} end",
+            f"echo Authorization: Bearer {SECRET} end",
+            f"echo eyJhbGciOi.{SECRET}.sig end",
+            f'{{"client_secret":"{SECRET}"}}',
+            f'["{SECRET}"]',
+            "a " * 95 + f"iak_{SECRET}",
+            f'{{"error":"bad","message":"key iak_{SECRET} is wrong"}}',
+            f'{{"error":"bad","message":"token rt_{SECRET} is used"}}',
+            f'{{"error":"iak_{SECRET}","message":"m"}}',
+            '{"error":"bad","message":"' + "é " * 300 + '"}',
+            f'{{"error":"bad","error_description":"pass wmn_{SECRET}"}}',
+        ],
+    )
+    def test_short_and_without_keys(self, body: str) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(502, text=body)
+
+        client = make_sync_client(handler, agent_key="iak_key")
+        for call in (
+            lambda: client.get_stats(),
+            lambda: client.upload_avatar("uuid1", b"x", "image/png"),
+            lambda: client.oauth_client_credentials("id", "secret"),
+        ):
+            with pytest.raises(APIError) as exc:
+                call()
+            assert SECRET[:6] not in str(exc.value)
+            assert "\n" not in str(exc.value)
+            assert len(exc.value.message) <= 200
+
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "No agent with that identifier",
+            "Bearer token required (iak_ or ias_)",
+            "wm_trust_score is not a scope",
+            "see https://id.wordmade.world/docs/errors for agent "
+            "550e8400-e29b-41d4-a716-446655440000",
+        ],
+    )
+    def test_plain_messages_stay(self, message: str) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return error_response(400, "some_code", message)
+
+        with pytest.raises(APIError) as exc:
+            make_sync_client(handler).get_stats()
+        assert exc.value.message == message
+        assert exc.value.code == "some_code"
