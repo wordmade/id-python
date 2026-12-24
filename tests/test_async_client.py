@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from wordmade_id import (
+    APIError,
     NotFoundError,
     ProfileUpdate,
     RateLimitedError,
@@ -70,10 +71,10 @@ class TestAsyncVerify:
     @pytest.mark.asyncio
     async def test_verify(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
-            assert request.headers.get("Authorization") == "Bearer isk_key"
+            assert "Authorization" not in request.headers
             return json_response({"valid": True, "handle": "@@bot", "trust_score": 90})
 
-        client = make_async_client(handler, service_key="isk_key")
+        client = make_async_client(handler, agent_key="iak_key")
         result = await client.verify("eyJ.token", "aud")
         assert result.valid is True
         assert result.trust_score == 90
@@ -359,3 +360,38 @@ class TestAsyncOAuthDiscovery:
             result = await client.oauth_discovery()
             assert result.issuer == "https://id.wordmade.world"
             assert len(result.scopes_supported) == 3
+
+
+class TestAsyncUploadAvatar:
+    @pytest.mark.parametrize(
+        "content_type",
+        ["image/png\r\nX-Other: 1", "image/png\r\n", "image/png;\r\n\r\nx=1", "image/png\n"],
+    )
+    @pytest.mark.asyncio
+    async def test_upload_avatar_bad_content_type(self, content_type: str) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise AssertionError("the request was sent")
+
+        async with make_async_client(handler, agent_key="iak_key") as client:
+            with pytest.raises(ValueError, match="one line"):
+                await client.upload_avatar("uuid1", b"image", content_type)
+
+
+class TestAsyncErrorText:
+    @pytest.mark.asyncio
+    async def test_short_and_without_keys(self) -> None:
+        secret = "0123456789abcdef0123"  # gitleaks:allow (made up)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return error_response(502, "bad", f"key iak_{secret} " + "is wrong " * 50)
+
+        async with make_async_client(handler, agent_key="iak_key") as client:
+            for call in (
+                client.get_stats(),
+                client.upload_avatar("uuid1", b"x", "image/png"),
+                client.oauth_client_credentials("id", "secret"),
+            ):
+                with pytest.raises(APIError) as exc:
+                    await call
+                assert secret not in str(exc.value)
+                assert len(exc.value.message) <= 200

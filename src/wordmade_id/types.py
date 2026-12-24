@@ -245,7 +245,12 @@ class TokenResponse:
 
 @dataclass
 class ProfileUpdate:
-    """Mutable fields for updating an agent profile. Only set fields are sent."""
+    """Mutable fields for updating an agent profile.
+
+    Fields that are None are not sent, so the API leaves them as they are.
+    capabilities replaces the whole list; an empty list is sent as an empty list,
+    which clears it: clearing takes effect with ID v0.1.27.
+    """
 
     name: str | None = None
     bio_oneliner: str | None = None
